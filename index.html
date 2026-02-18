@@ -1,0 +1,1091 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>VAULT — パスワードマネージャー</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&family=Noto+Sans+JP:wght@300;400;500;700&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080c10;
+    --surface: #0d1318;
+    --surface2: #131b22;
+    --border: #1e2d3d;
+    --accent: #00d4ff;
+    --accent2: #00ff88;
+    --danger: #ff4455;
+    --warn: #ffaa00;
+    --text: #c8d8e8;
+    --text-dim: #4a6070;
+    --text-bright: #f0f8ff;
+    --mono: 'Space Mono', monospace;
+    --sans: 'Noto Sans JP', sans-serif;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: var(--sans);
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: 
+      radial-gradient(ellipse 60% 40% at 80% 20%, rgba(0,212,255,0.04) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 60% at 10% 80%, rgba(0,255,136,0.03) 0%, transparent 60%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* Scanline effect */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.03) 2px,
+      rgba(0,0,0,0.03) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  .page { position: relative; z-index: 1; }
+
+  /* ===== LOGIN PAGE ===== */
+  #login-page {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 100vh;
+    padding: 20px;
+  }
+
+  .login-box {
+    width: 100%;
+    max-width: 420px;
+    border: 1px solid var(--border);
+    background: var(--surface);
+    padding: 48px;
+    position: relative;
+    animation: fadeIn 0.6s ease;
+  }
+
+  .login-box::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    left: 20px;
+    right: 20px;
+    height: 2px;
+    background: linear-gradient(90deg, transparent, var(--accent), transparent);
+  }
+
+  @keyframes fadeIn {
+    from { opacity: 0; transform: translateY(20px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+
+  .logo {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--text-bright);
+    letter-spacing: 8px;
+    margin-bottom: 6px;
+  }
+
+  .logo span { color: var(--accent); }
+
+  .logo-sub {
+    font-size: 11px;
+    letter-spacing: 3px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 40px;
+  }
+
+  .field-label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-bottom: 8px;
+    font-family: var(--mono);
+  }
+
+  .field-wrap { margin-bottom: 20px; }
+
+  input[type="text"],
+  input[type="password"],
+  input[type="number"] {
+    width: 100%;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    color: var(--text-bright);
+    padding: 12px 16px;
+    font-family: var(--mono);
+    font-size: 14px;
+    outline: none;
+    transition: border-color 0.2s;
+  }
+
+  input:focus { border-color: var(--accent); }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 24px;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    border: none;
+    transition: all 0.2s;
+  }
+
+  .btn-primary {
+    background: var(--accent);
+    color: var(--bg);
+    font-weight: 700;
+    width: 100%;
+    justify-content: center;
+  }
+
+  .btn-primary:hover { background: #33ddff; transform: translateY(-1px); }
+  .btn-primary:active { transform: translateY(0); }
+
+  .btn-ghost {
+    background: transparent;
+    color: var(--text);
+    border: 1px solid var(--border);
+  }
+
+  .btn-ghost:hover { border-color: var(--accent); color: var(--accent); }
+
+  .btn-danger {
+    background: transparent;
+    color: var(--danger);
+    border: 1px solid var(--danger);
+    font-size: 11px;
+    padding: 8px 16px;
+  }
+
+  .btn-danger:hover { background: var(--danger); color: var(--bg); }
+
+  .btn-green {
+    background: var(--accent2);
+    color: var(--bg);
+    font-weight: 700;
+    font-size: 11px;
+    padding: 8px 16px;
+  }
+
+  .btn-green:hover { background: #33ffaa; }
+
+  .login-error {
+    color: var(--danger);
+    font-size: 12px;
+    font-family: var(--mono);
+    margin-top: 12px;
+    display: none;
+  }
+
+  .login-hint {
+    margin-top: 20px;
+    padding-top: 20px;
+    border-top: 1px solid var(--border);
+    font-size: 11px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+  }
+
+  /* ===== MAIN APP ===== */
+  #app-page { display: none; min-height: 100vh; }
+
+  .topbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 16px 32px;
+    border-bottom: 1px solid var(--border);
+    background: var(--surface);
+    position: sticky;
+    top: 0;
+    z-index: 100;
+  }
+
+  .topbar-logo {
+    font-family: var(--mono);
+    font-size: 18px;
+    font-weight: 700;
+    color: var(--text-bright);
+    letter-spacing: 6px;
+  }
+
+  .topbar-logo span { color: var(--accent); }
+
+  .topbar-right { display: flex; align-items: center; gap: 16px; }
+
+  .user-badge {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--text-dim);
+    padding: 6px 12px;
+    border: 1px solid var(--border);
+  }
+
+  .btn-logout {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    padding: 6px 16px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 1px;
+    cursor: pointer;
+    transition: all 0.2s;
+    text-transform: uppercase;
+  }
+
+  .btn-logout:hover { border-color: var(--danger); color: var(--danger); }
+
+  .main-content {
+    max-width: 1000px;
+    margin: 0 auto;
+    padding: 40px 32px;
+  }
+
+  .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 24px;
+  }
+
+  .section-title {
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--text-dim);
+  }
+
+  .section-title span {
+    color: var(--accent);
+    margin-left: 8px;
+    font-size: 14px;
+  }
+
+  /* Stats bar */
+  .stats-bar {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    margin-bottom: 32px;
+  }
+
+  .stat-item {
+    background: var(--surface);
+    padding: 20px 24px;
+    text-align: center;
+  }
+
+  .stat-num {
+    font-family: var(--mono);
+    font-size: 28px;
+    font-weight: 700;
+    color: var(--accent);
+  }
+
+  .stat-label {
+    font-size: 10px;
+    letter-spacing: 2px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    margin-top: 4px;
+  }
+
+  /* Password list */
+  .pw-list { display: flex; flex-direction: column; gap: 1px; margin-bottom: 40px; }
+
+  .pw-item {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    display: grid;
+    grid-template-columns: auto 1fr auto auto;
+    align-items: center;
+    gap: 16px;
+    padding: 16px 20px;
+    transition: border-color 0.2s;
+    animation: slideIn 0.3s ease;
+  }
+
+  @keyframes slideIn {
+    from { opacity: 0; transform: translateX(-10px); }
+    to { opacity: 1; transform: translateX(0); }
+  }
+
+  .pw-item:hover { border-color: rgba(0,212,255,0.3); }
+
+  .pw-icon {
+    width: 36px;
+    height: 36px;
+    background: var(--surface2);
+    border: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    flex-shrink: 0;
+  }
+
+  .pw-info { min-width: 0; }
+
+  .pw-site {
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-bright);
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .pw-user {
+    font-size: 11px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    margin-top: 2px;
+  }
+
+  .pw-password-wrap {
+    font-family: var(--mono);
+    font-size: 13px;
+    color: var(--text-dim);
+    min-width: 160px;
+    text-align: center;
+  }
+
+  .pw-password-masked { letter-spacing: 4px; }
+
+  .pw-actions { display: flex; gap: 8px; }
+
+  .icon-btn {
+    background: transparent;
+    border: 1px solid var(--border);
+    color: var(--text-dim);
+    width: 32px;
+    height: 32px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    font-size: 14px;
+    transition: all 0.2s;
+  }
+
+  .icon-btn:hover { border-color: var(--accent); color: var(--accent); }
+  .icon-btn.danger:hover { border-color: var(--danger); color: var(--danger); }
+
+  /* Generator panel */
+  .panel {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 32px;
+    margin-bottom: 32px;
+    position: relative;
+  }
+
+  .panel::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    left: 0;
+    width: 60px;
+    height: 2px;
+    background: var(--accent2);
+  }
+
+  .generated-pw {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    padding: 16px 20px;
+    font-family: var(--mono);
+    font-size: 18px;
+    color: var(--accent2);
+    letter-spacing: 2px;
+    word-break: break-all;
+    margin: 20px 0;
+    min-height: 56px;
+    display: flex;
+    align-items: center;
+  }
+
+  .gen-options {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-bottom: 20px;
+  }
+
+  .checkbox-wrap {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+  }
+
+  .checkbox-wrap input[type="checkbox"] {
+    width: 16px;
+    height: 16px;
+    accent-color: var(--accent);
+    cursor: pointer;
+  }
+
+  .checkbox-wrap span {
+    font-size: 12px;
+    font-family: var(--mono);
+    color: var(--text);
+  }
+
+  .strength-bar {
+    height: 4px;
+    background: var(--border);
+    margin: 12px 0;
+    border-radius: 2px;
+    overflow: hidden;
+  }
+
+  .strength-fill {
+    height: 100%;
+    transition: width 0.4s, background-color 0.4s;
+    border-radius: 2px;
+  }
+
+  .strength-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+  }
+
+  /* Modal */
+  .modal-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.8);
+    z-index: 1000;
+    align-items: center;
+    justify-content: center;
+    backdrop-filter: blur(4px);
+  }
+
+  .modal-overlay.active { display: flex; }
+
+  .modal {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    padding: 40px;
+    width: 100%;
+    max-width: 480px;
+    position: relative;
+    animation: fadeIn 0.3s ease;
+  }
+
+  .modal::before {
+    content: '';
+    position: absolute;
+    top: -1px;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: linear-gradient(90deg, var(--accent), var(--accent2));
+  }
+
+  .modal-title {
+    font-family: var(--mono);
+    font-size: 14px;
+    letter-spacing: 3px;
+    text-transform: uppercase;
+    color: var(--text-bright);
+    margin-bottom: 28px;
+  }
+
+  .modal-actions { display: flex; gap: 12px; margin-top: 24px; }
+
+  .search-wrap {
+    position: relative;
+    margin-bottom: 24px;
+  }
+
+  .search-wrap input {
+    width: 100%;
+    padding-left: 40px;
+  }
+
+  .search-icon {
+    position: absolute;
+    left: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    color: var(--text-dim);
+    font-size: 14px;
+  }
+
+  .empty-state {
+    text-align: center;
+    padding: 60px 20px;
+    color: var(--text-dim);
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 2px;
+  }
+
+  .tabs {
+    display: flex;
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    margin-bottom: 32px;
+  }
+
+  .tab {
+    flex: 1;
+    padding: 14px;
+    text-align: center;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    cursor: pointer;
+    background: var(--surface2);
+    color: var(--text-dim);
+    transition: all 0.2s;
+    border: none;
+  }
+
+  .tab.active { background: var(--surface); color: var(--accent); }
+  .tab:hover:not(.active) { color: var(--text); }
+
+  .tab-content { display: none; }
+  .tab-content.active { display: block; }
+
+  .copy-toast {
+    position: fixed;
+    bottom: 30px;
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--accent2);
+    color: var(--bg);
+    padding: 12px 24px;
+    font-family: var(--mono);
+    font-size: 12px;
+    letter-spacing: 2px;
+    text-transform: uppercase;
+    z-index: 9999;
+    opacity: 0;
+    transition: opacity 0.3s;
+    pointer-events: none;
+  }
+
+  .copy-toast.show { opacity: 1; }
+
+  .range-wrap { display: flex; align-items: center; gap: 16px; margin-bottom: 16px; }
+
+  input[type="range"] {
+    flex: 1;
+    accent-color: var(--accent);
+    height: 4px;
+  }
+
+  .range-val {
+    font-family: var(--mono);
+    font-size: 14px;
+    color: var(--accent);
+    min-width: 32px;
+    text-align: right;
+  }
+</style>
+</head>
+<body>
+
+<!-- LOGIN PAGE -->
+<div id="login-page" class="page">
+  <div class="login-box">
+    <div class="logo">V<span>AU</span>LT</div>
+    <div class="logo-sub">パスワードマネージャー</div>
+
+    <div class="field-wrap">
+      <div class="field-label">ユーザーID</div>
+      <input type="text" id="login-user" placeholder="username" autocomplete="off">
+    </div>
+
+    <div class="field-wrap">
+      <div class="field-label">マスターパスワード</div>
+      <input type="password" id="login-pass" placeholder="••••••••">
+    </div>
+
+    <button class="btn btn-primary" onclick="login()">
+      <span>🔐</span> アクセス
+    </button>
+
+    <div class="login-error" id="login-error">⚠ 認証に失敗しました</div>
+
+    <div class="login-hint">
+      デモ: <b>admin</b> / <b>password123</b><br>
+      または新規アカウントを作成
+    </div>
+
+    <div style="margin-top:16px;">
+      <button class="btn btn-ghost" style="width:100%;justify-content:center;" onclick="showRegister()">
+        新規登録
+      </button>
+    </div>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app-page" class="page">
+  <div class="topbar">
+    <div class="topbar-logo">V<span>AU</span>LT</div>
+    <div class="topbar-right">
+      <div class="user-badge" id="user-display">USER: —</div>
+      <button class="btn-logout" onclick="logout()">ログアウト</button>
+    </div>
+  </div>
+
+  <div class="main-content">
+    <!-- Stats -->
+    <div class="stats-bar">
+      <div class="stat-item">
+        <div class="stat-num" id="stat-total">0</div>
+        <div class="stat-label">保存済み</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num" id="stat-strong" style="color:var(--accent2)">0</div>
+        <div class="stat-label">強力</div>
+      </div>
+      <div class="stat-item">
+        <div class="stat-num" id="stat-weak" style="color:var(--danger)">0</div>
+        <div class="stat-label">要改善</div>
+      </div>
+    </div>
+
+    <!-- Tabs -->
+    <div class="tabs">
+      <button class="tab active" onclick="switchTab('passwords')">🔑 パスワード</button>
+      <button class="tab" onclick="switchTab('generator')">⚡ 生成ツール</button>
+    </div>
+
+    <!-- PASSWORDS TAB -->
+    <div class="tab-content active" id="tab-passwords">
+      <div class="section-header">
+        <div class="section-title">保存済みパスワード<span id="pw-count">0</span></div>
+        <button class="btn btn-green" onclick="openAddModal()">＋ 追加</button>
+      </div>
+
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input type="text" id="search-input" placeholder="サイト名・ユーザー名で検索..." oninput="renderList()">
+      </div>
+
+      <div class="pw-list" id="pw-list">
+        <div class="empty-state">NO PASSWORDS STORED</div>
+      </div>
+    </div>
+
+    <!-- GENERATOR TAB -->
+    <div class="tab-content" id="tab-generator">
+      <div class="panel">
+        <div class="section-title" style="margin-bottom:16px;">パスワードジェネレーター</div>
+
+        <div>
+          <div class="field-label">長さ: <span id="len-display">16</span></div>
+          <div class="range-wrap">
+            <input type="range" id="pw-length" min="8" max="64" value="16" oninput="updateLenDisplay(); generatePassword()">
+            <span class="range-val" id="len-val">16</span>
+          </div>
+        </div>
+
+        <div class="gen-options">
+          <label class="checkbox-wrap">
+            <input type="checkbox" id="use-upper" checked onchange="generatePassword()">
+            <span>大文字 (A-Z)</span>
+          </label>
+          <label class="checkbox-wrap">
+            <input type="checkbox" id="use-lower" checked onchange="generatePassword()">
+            <span>小文字 (a-z)</span>
+          </label>
+          <label class="checkbox-wrap">
+            <input type="checkbox" id="use-num" checked onchange="generatePassword()">
+            <span>数字 (0-9)</span>
+          </label>
+          <label class="checkbox-wrap">
+            <input type="checkbox" id="use-sym" onchange="generatePassword()">
+            <span>記号 (!@#$...)</span>
+          </label>
+        </div>
+
+        <div class="generated-pw" id="generated-pw">————————————————</div>
+
+        <div class="strength-bar">
+          <div class="strength-fill" id="strength-fill" style="width:0%"></div>
+        </div>
+        <div class="strength-label" id="strength-label" style="color:var(--text-dim)">STRENGTH: —</div>
+
+        <div style="display:flex;gap:12px;margin-top:20px;">
+          <button class="btn btn-primary" style="flex:1;" onclick="generatePassword()">🔄 再生成</button>
+          <button class="btn btn-ghost" style="flex:1;" onclick="copyGenerated()">📋 コピー</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ADD/EDIT MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-title" id="modal-title">// 新規追加</div>
+
+    <div class="field-wrap">
+      <div class="field-label">サイト / サービス名</div>
+      <input type="text" id="m-site" placeholder="Google, GitHub, ...">
+    </div>
+    <div class="field-wrap">
+      <div class="field-label">ユーザー名 / メールアドレス</div>
+      <input type="text" id="m-user" placeholder="user@example.com">
+    </div>
+    <div class="field-wrap">
+      <div class="field-label">パスワード</div>
+      <input type="text" id="m-pass" placeholder="パスワードを入力">
+    </div>
+
+    <div class="modal-actions">
+      <button class="btn btn-primary" style="flex:1;" onclick="saveEntry()">保存</button>
+      <button class="btn btn-ghost" onclick="closeModal()">キャンセル</button>
+    </div>
+  </div>
+</div>
+
+<!-- REGISTER MODAL -->
+<div class="modal-overlay" id="register-modal">
+  <div class="modal">
+    <div class="modal-title">// 新規アカウント</div>
+    <div class="field-wrap">
+      <div class="field-label">ユーザーID</div>
+      <input type="text" id="reg-user" placeholder="username">
+    </div>
+    <div class="field-wrap">
+      <div class="field-label">マスターパスワード</div>
+      <input type="password" id="reg-pass" placeholder="8文字以上">
+    </div>
+    <div class="login-error" id="reg-error" style="display:none">⚠ 入力内容を確認してください</div>
+    <div class="modal-actions">
+      <button class="btn btn-primary" style="flex:1;" onclick="register()">登録</button>
+      <button class="btn btn-ghost" onclick="closeRegister()">キャンセル</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="copy-toast" id="toast">✓ コピーしました</div>
+
+<script>
+// ====== STATE ======
+let currentUser = null;
+let editingId = null;
+const ICONS = ['🌐','📧','💼','🛒','🎮','🏦','📱','🔒','☁️','🎵'];
+
+function getIcon(site) {
+  let h = 0;
+  for (let c of site) h = (h * 31 + c.charCodeAt(0)) % ICONS.length;
+  return ICONS[h];
+}
+
+// Storage helpers
+function getUsers() {
+  try { return JSON.parse(localStorage.getItem('vault_users') || '{"admin":"password123"}'); }
+  catch { return {"admin":"password123"}; }
+}
+
+function saveUsers(u) { localStorage.setItem('vault_users', JSON.stringify(u)); }
+
+function getPasswords() {
+  if (!currentUser) return [];
+  try { return JSON.parse(localStorage.getItem('vault_pw_' + currentUser) || '[]'); }
+  catch { return []; }
+}
+
+function savePasswords(list) {
+  localStorage.setItem('vault_pw_' + currentUser, JSON.stringify(list));
+}
+
+// ====== LOGIN ======
+function login() {
+  const u = document.getElementById('login-user').value.trim();
+  const p = document.getElementById('login-pass').value;
+  const users = getUsers();
+  if (users[u] === p) {
+    currentUser = u;
+    document.getElementById('login-page').style.display = 'none';
+    document.getElementById('app-page').style.display = 'block';
+    document.getElementById('user-display').textContent = 'USER: ' + u.toUpperCase();
+    renderList();
+    updateStats();
+    generatePassword();
+  } else {
+    document.getElementById('login-error').style.display = 'block';
+    setTimeout(() => document.getElementById('login-error').style.display = 'none', 3000);
+  }
+}
+
+document.getElementById('login-pass').addEventListener('keydown', e => {
+  if (e.key === 'Enter') login();
+});
+
+function logout() {
+  currentUser = null;
+  document.getElementById('login-page').style.display = 'flex';
+  document.getElementById('app-page').style.display = 'none';
+  document.getElementById('login-user').value = '';
+  document.getElementById('login-pass').value = '';
+}
+
+function showRegister() {
+  document.getElementById('register-modal').classList.add('active');
+}
+
+function closeRegister() {
+  document.getElementById('register-modal').classList.remove('active');
+}
+
+function register() {
+  const u = document.getElementById('reg-user').value.trim();
+  const p = document.getElementById('reg-pass').value;
+  if (!u || p.length < 6) {
+    document.getElementById('reg-error').style.display = 'block';
+    return;
+  }
+  const users = getUsers();
+  users[u] = p;
+  saveUsers(users);
+  closeRegister();
+  document.getElementById('login-user').value = u;
+  showToast('✓ アカウント作成完了');
+}
+
+// ====== PASSWORD LIST ======
+function renderList() {
+  const q = document.getElementById('search-input').value.toLowerCase();
+  const list = getPasswords().filter(e =>
+    e.site.toLowerCase().includes(q) || e.user.toLowerCase().includes(q)
+  );
+
+  const el = document.getElementById('pw-list');
+  document.getElementById('pw-count').textContent = list.length;
+
+  if (!list.length) {
+    el.innerHTML = '<div class="empty-state">NO PASSWORDS STORED</div>';
+    return;
+  }
+
+  el.innerHTML = list.map(e => `
+    <div class="pw-item">
+      <div class="pw-icon">${getIcon(e.site)}</div>
+      <div class="pw-info">
+        <div class="pw-site">${e.site}</div>
+        <div class="pw-user">${e.user}</div>
+      </div>
+      <div class="pw-password-wrap">
+        <span class="pw-password-masked" id="pw-${e.id}">••••••••</span>
+      </div>
+      <div class="pw-actions">
+        <button class="icon-btn" title="表示/非表示" onclick="togglePw('${e.id}', '${e.pass}')">👁</button>
+        <button class="icon-btn" title="コピー" onclick="copyPw('${e.pass}')">📋</button>
+        <button class="icon-btn" title="編集" onclick="openEdit('${e.id}')">✏️</button>
+        <button class="icon-btn danger" title="削除" onclick="deleteEntry('${e.id}')">🗑</button>
+      </div>
+    </div>
+  `).join('');
+}
+
+function togglePw(id, pass) {
+  const el = document.getElementById('pw-' + id);
+  if (!el) return;
+  const visible = el.dataset.visible === '1';
+  if (visible) {
+    el.textContent = '••••••••';
+    el.classList.add('pw-password-masked');
+    el.dataset.visible = '0';
+  } else {
+    el.textContent = pass;
+    el.classList.remove('pw-password-masked');
+    el.dataset.visible = '1';
+  }
+}
+
+function copyPw(pass) {
+  navigator.clipboard.writeText(pass).catch(() => {});
+  showToast('✓ コピーしました');
+}
+
+function updateStats() {
+  const list = getPasswords();
+  document.getElementById('stat-total').textContent = list.length;
+  const strong = list.filter(e => getStrength(e.pass).score >= 3).length;
+  document.getElementById('stat-strong').textContent = strong;
+  document.getElementById('stat-weak').textContent = list.length - strong;
+}
+
+// ====== MODAL ======
+function openAddModal() {
+  editingId = null;
+  document.getElementById('modal-title').textContent = '// 新規追加';
+  document.getElementById('m-site').value = '';
+  document.getElementById('m-user').value = '';
+  document.getElementById('m-pass').value = '';
+  document.getElementById('modal').classList.add('active');
+}
+
+function openEdit(id) {
+  const entry = getPasswords().find(e => e.id === id);
+  if (!entry) return;
+  editingId = id;
+  document.getElementById('modal-title').textContent = '// 編集: ' + entry.site;
+  document.getElementById('m-site').value = entry.site;
+  document.getElementById('m-user').value = entry.user;
+  document.getElementById('m-pass').value = entry.pass;
+  document.getElementById('modal').classList.add('active');
+}
+
+function closeModal() {
+  document.getElementById('modal').classList.remove('active');
+}
+
+function saveEntry() {
+  const site = document.getElementById('m-site').value.trim();
+  const user = document.getElementById('m-user').value.trim();
+  const pass = document.getElementById('m-pass').value;
+  if (!site || !pass) return;
+
+  let list = getPasswords();
+  if (editingId) {
+    list = list.map(e => e.id === editingId ? {...e, site, user, pass} : e);
+  } else {
+    list.push({ id: Date.now().toString(), site, user, pass });
+  }
+  savePasswords(list);
+  renderList();
+  updateStats();
+  closeModal();
+  showToast('✓ 保存しました');
+}
+
+function deleteEntry(id) {
+  if (!confirm('削除しますか？')) return;
+  let list = getPasswords().filter(e => e.id !== id);
+  savePasswords(list);
+  renderList();
+  updateStats();
+}
+
+// ====== GENERATOR ======
+function updateLenDisplay() {
+  const v = document.getElementById('pw-length').value;
+  document.getElementById('len-val').textContent = v;
+  document.getElementById('len-display').textContent = v;
+}
+
+function generatePassword() {
+  const len = parseInt(document.getElementById('pw-length').value);
+  const upper = document.getElementById('use-upper').checked;
+  const lower = document.getElementById('use-lower').checked;
+  const num = document.getElementById('use-num').checked;
+  const sym = document.getElementById('use-sym').checked;
+
+  let chars = '';
+  if (upper) chars += 'ABCDEFGHIJKLMNOPQRSTUVWXYZ';
+  if (lower) chars += 'abcdefghijklmnopqrstuvwxyz';
+  if (num) chars += '0123456789';
+  if (sym) chars += '!@#$%^&*()_+-=[]{}|;:,.<>?';
+  if (!chars) chars = 'abcdefghijklmnopqrstuvwxyz';
+
+  let pw = '';
+  for (let i = 0; i < len; i++) {
+    pw += chars.charAt(Math.floor(Math.random() * chars.length));
+  }
+
+  document.getElementById('generated-pw').textContent = pw;
+  updateStrengthDisplay(pw);
+}
+
+function getStrength(pw) {
+  let score = 0;
+  if (pw.length >= 8) score++;
+  if (pw.length >= 12) score++;
+  if (/[A-Z]/.test(pw) && /[a-z]/.test(pw)) score++;
+  if (/[0-9]/.test(pw)) score++;
+  if (/[^A-Za-z0-9]/.test(pw)) score++;
+  return { score, max: 5 };
+}
+
+function updateStrengthDisplay(pw) {
+  const { score } = getStrength(pw);
+  const pct = (score / 5) * 100;
+  const colors = ['#ff4455','#ff4455','#ffaa00','#ffaa00','#00ff88','#00ff88'];
+  const labels = ['VERY WEAK','WEAK','FAIR','GOOD','STRONG','VERY STRONG'];
+  document.getElementById('strength-fill').style.width = pct + '%';
+  document.getElementById('strength-fill').style.background = colors[score];
+  document.getElementById('strength-label').textContent = 'STRENGTH: ' + labels[score];
+  document.getElementById('strength-label').style.color = colors[score];
+}
+
+function copyGenerated() {
+  const pw = document.getElementById('generated-pw').textContent;
+  if (pw.includes('—')) return;
+  navigator.clipboard.writeText(pw).catch(() => {});
+  showToast('✓ コピーしました');
+}
+
+// ====== TABS ======
+function switchTab(name) {
+  document.querySelectorAll('.tab').forEach((t, i) => {
+    t.classList.toggle('active', ['passwords','generator'][i] === name);
+  });
+  document.querySelectorAll('.tab-content').forEach((c, i) => {
+    c.classList.toggle('active', ['tab-passwords','tab-generator'][i] === 'tab-' + name);
+  });
+}
+
+// ====== TOAST ======
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 2000);
+}
+
+// Close modal on overlay click
+document.getElementById('modal').addEventListener('click', e => {
+  if (e.target === document.getElementById('modal')) closeModal();
+});
+
+// Init
+updateLenDisplay();
+</script>
+</body>
+</html>
